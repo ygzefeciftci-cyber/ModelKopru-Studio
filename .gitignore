@@ -1,0 +1,9 @@
+node_modules/
+android/
+dist/
+build/
+.modelkopru-history/
+.env
+.env.*
+*.jks
+*.keystore

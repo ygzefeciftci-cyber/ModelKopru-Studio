@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="ModelKöprü — çoklu yapay zekâ modelleri, ajan odası ve akıllı yönlendirme." />
+  <meta name="theme-color" content="#080b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ModelKöprü" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>ModelKöprü</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <span>ModelKöprü</span>
+      </div>
+
+      <nav class="tabs" id="desktopTabs">
+        <button class="tab-btn active" data-tab="chat">Sohbet</button>
+        <button class="tab-btn adv-module" data-tab="hive">Oda</button>
+        <button class="tab-btn adv-module" data-tab="boss">Patron <span class="tab-count" id="navRosterCount">0</span></button>
+        <button class="tab-btn" data-tab="channels">Kanallar <span class="sub" id="navConnCount">0</span></button>
+        <button class="tab-btn adv-module" data-tab="usage">Kota</button>
+        <button class="tab-btn" data-tab="coding">Kodlama</button>
+      </nav>
+
+      <div class="top-actions">
+        <button class="pill-btn" id="simpleBtn">Sade</button>
+        <button class="pill-btn demo-on" id="demoBtn"><span class="dot green" id="demoDot"></span><span>Demo</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div id="storageWarn" class="card hidden" style="margin-bottom:10px;border-color:rgba(251,191,36,0.4);background:rgba(251,191,36,0.08);font-size:12px;color:#fde68a;"></div>
+
+    <!-- SOHBET -->
+    <section id="tab-chat" class="panel">
+      <div class="row-between">
+        <div class="row" style="flex:1;min-width:0;">
+          <select id="routingSelect" class="select" style="max-width:250px;"></select>
+          <span id="chainPreview" class="sub adv-module"></span>
+        </div>
+        <div class="row">
+          <button id="simLimitBtn" class="btn btn-sm btn-amber adv-module">Limiti Test Et</button>
+          <button id="clearChatBtn" class="btn btn-sm">Temizle</button>
+        </div>
+      </div>
+
+      <div id="chatMessages" class="messages sb"></div>
+
+      <div id="queueBar" class="card hidden row-between" style="padding:7px 10px;font-size:11.5px;">
+        <span id="queueText"></span>
+        <button id="clearQueueBtn" class="btn btn-sm">Kuyruğu Sil</button>
+      </div>
+
+      <div>
+        <div class="chips-scroll sb adv-module" id="quickPrompts">
+          <button class="chip" data-p="Python ile basit bir web kazıyıcı (scraper) örneği yaz.">Python örneği</button>
+          <button class="chip" data-p="RPM, RPD, TPM ve TPD limitlerinin farkını kısaca anlat.">RPM / RPD nedir?</button>
+          <button class="chip" data-p="Şu e-postayı kibar yap: 'Raporu yarın atacağım geç kaldı kusura bakma.'">E-posta düzelt</button>
+          <button class="chip" data-p="Uzun dokümanlar ve araştırma için hangi modelleri önerirsin?">Araştırma analizi</button>
+        </div>
+        <form id="chatForm" class="composer">
+          <textarea id="chatInput" rows="1" placeholder="Mesaj yazın... (yanıt sürerken yazarsanız kuyruğa eklenir)"></textarea>
+          <button id="stopBtn" type="button" class="send-btn stop hidden" title="Durdur">■</button>
+          <button id="sendBtn" type="submit" class="send-btn" title="Gönder">↑</button>
+        </form>
+        <div class="row-between" style="padding:4px 4px 0;font-size:10.5px;color:var(--dim);">
+          <span id="statusLine">Hazır</span>
+          <span id="estTokens">~0 token</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ODA (HIVE) -->
+    <section id="tab-hive" class="panel hidden">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="row-between">
+          <strong>Ajan Odası (Hive)</strong>
+          <div class="row" style="gap:4px;">
+            <button class="btn btn-sm hive-mode" data-mode="think">Think (Karşılaştır)</button>
+            <button class="btn btn-sm hive-mode" data-mode="split">Split (İş Bölümü)</button>
+          </div>
+        </div>
+        <div class="sub">Seçili modeller sabit patron olmadan aynı anda çalışır.</div>
+        <div id="hiveSeats" class="row" style="gap:6px;"></div>
+        <form id="hiveForm" class="row" style="flex-wrap:nowrap;">
+          <input id="hiveInput" class="input" required placeholder="Odaya bir hedef veya soru gönderin..." />
+          <button id="hiveRunBtn" class="btn btn-primary" type="submit">Başlat</button>
+        </form>
+      </div>
+      <div id="hiveOutput" class="grid-2"></div>
+    </section>
+
+    <!-- PATRON & EKİP -->
+    <section id="tab-boss" class="panel hidden">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="row-between">
+          <strong>Patron &amp; Otomatik İşe Alım</strong>
+          <button id="autoHireBtn" class="btn btn-sm">Otomatik İşe Alım: Açık</button>
+        </div>
+        <div class="grid-2">
+          <select id="bossSelect" class="select"></select>
+          <button id="goBossBtn" class="btn btn-amber">Sohbette Patron Moduna Geç</button>
+        </div>
+        <div class="grid-4" style="text-align:center;">
+          <div class="card" style="padding:8px;"><div class="kpi-lbl">Patron</div><div id="bossNameKpi" style="font-weight:700;font-size:13px;color:var(--amber);">-</div></div>
+          <div class="card" style="padding:8px;"><div class="kpi-lbl">Ekip</div><div id="bossRosterKpi" style="font-weight:700;font-size:16px;">0</div></div>
+          <div class="card" style="padding:8px;"><div class="kpi-lbl">Karar</div><div id="bossDecKpi" style="font-weight:700;font-size:16px;">0</div></div>
+          <div class="card" style="padding:8px;"><div class="kpi-lbl">Görev</div><div id="bossDoneKpi" style="font-weight:700;font-size:16px;color:var(--emerald);">0</div></div>
+        </div>
+        <form id="manualHireForm" class="row" style="flex-wrap:nowrap;">
+          <input id="manualHireInput" class="input" required placeholder="Patron'a görev yazın, uygun modeli işe alsın..." />
+          <button class="btn btn-primary" type="submit">İşe Al</button>
+        </form>
+      </div>
+      <div class="row-between" style="padding:0 2px;">
+        <strong style="font-size:12.5px;">Ekip Kadrosu</strong>
+        <button id="clearRosterBtn" class="btn btn-sm btn-danger">Temizle</button>
+      </div>
+      <div id="rosterList" class="grid-2"></div>
+    </section>
+
+    <!-- KANALLAR -->
+    <section id="tab-channels" class="panel hidden">
+      <div class="card row-between">
+        <div>
+          <strong style="font-size:13.5px;">Model Kanalları</strong>
+          <div class="sub">Tek API anahtarıyla birden çok model seçebilir ve her modeli kişiselleştirebilirsiniz.</div>
+        </div>
+        <div class="row">
+          <button id="addChannelBtn" class="btn btn-sm btn-primary">+ Kanal Ekle</button>
+          <button id="exportBtn" class="btn btn-sm">Yedekle</button>
+          <label class="btn btn-sm" style="cursor:pointer;">Geri Yükle<input id="importInput" type="file" accept=".json" class="hidden" /></label>
+        </div>
+      </div>
+            <div id="channelsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div class="card" style="margin-top:4px;">
+        <div class="row-between" style="margin-bottom:8px;">
+          <div>
+            <strong style="font-size:13.5px;">Skiller (SKILL.md)</strong>
+            <div class="sub">Aktif skiller tüm seçili modellere otomatik sistem talimatı olarak eklenir.</div>
+          </div>
+          <div class="row">
+            <button id="addSkillBtn" class="btn btn-sm btn-primary">+ Skill Ekle</button>
+            <label class="btn btn-sm" style="cursor:pointer;">.md İçe Aktar<input id="importSkillInput" type="file" accept=".md,.txt" class="hidden" /></label>
+          </div>
+        </div>
+        <div id="skillsList" class="grid-2"></div>
+      </div>
+    </section>
+
+    <!-- KODLAMA AJANI / YEREL ÇALIŞMA ALANI -->
+    <section id="tab-coding" class="panel hidden">
+      <div class="card coding-connect">
+        <div class="row-between">
+          <div><strong>Geliştirici çalışma alanı</strong><div class="sub">Yerel köprü üzerinden seçili proje klasöründe dosya inceleme ve onaylı değişiklik.</div></div>
+          <span id="agentStatus" class="badge">Bağlı değil</span>
+        </div>
+        <div class="grid-2">
+          <input id="bridgeUrl" class="input" value="http://127.0.0.1:8787" aria-label="Köprü adresi" />
+          <input id="bridgeToken" class="input" type="password" placeholder="Terminalde gösterilen köprü anahtarı" aria-label="Köprü anahtarı" autocomplete="off" />
+        </div>
+        <div class="row">
+          <button id="bridgeConnect" class="btn btn-primary">Bağlan</button>
+          <button id="bridgeRefresh" class="btn" disabled>Dosyaları yenile</button>
+          <span class="sub" id="bridgeRoot">Köprü çalıştırılmadı</span>
+        </div>
+        <div class="notice">Güvenlik: Köprü yalnızca 127.0.0.1 üzerinde dinler. Dosya değişiklikleri ve komutlar ayrıca onay ister. API anahtarını paylaşmayın. Android telefondaki 127.0.0.1, bilgisayarınızı değil telefonu ifade eder; bilgisayar köprüsü masaüstü tarayıcıdan kullanılmalıdır.</div>
+      </div>
+      <div class="coding-grid">
+        <div class="card">
+          <div class="row-between"><strong>Proje dosyaları</strong><input id="fileSearch" class="input search-small" placeholder="Dosya içeriğinde ara…" /></div>
+          <div id="fileTree" class="file-tree"><div class="sub">Bağlantı kurulduğunda dosyalar burada görünür.</div></div>
+          <div id="searchResults" class="search-results"></div>
+        </div>
+        <div class="card editor-card">
+          <div class="row-between"><strong id="editorPath">Dosya editörü</strong><span class="sub" id="editorMeta">Dosya seçin</span></div>
+          <textarea id="codeEditor" class="code-editor" spellcheck="false" placeholder="Proje ağacından bir dosya seçin…" disabled></textarea>
+          <div class="row wrap">
+            <button id="stageWrite" class="btn btn-primary" disabled>Değişikliği öner</button>
+            <button id="stageDelete" class="btn btn-danger" disabled>Silme öner</button>
+            <button id="reloadFile" class="btn" disabled>Değişiklikleri geri al</button>
+          </div>
+          <div class="sub">Düzenleme doğrudan diske yazılmaz. Önce fark önizlemesi, sonra açık onay gerekir.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-between"><strong>Önerilen değişiklikler</strong><span class="sub" id="pendingCount">0 bekliyor</span></div>
+        <div id="diffPreview" class="diff-preview">Henüz bekleyen değişiklik yok.</div>
+        <div class="row wrap">
+          <button id="acceptChange" class="btn btn-primary" disabled>Bu değişikliği uygula</button>
+          <button id="rejectChange" class="btn" disabled>Reddet</button>
+          <button id="undoChange" class="btn" disabled>Son işlemi geri al</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-between"><strong>Komutlar ve testler</strong><span class="sub">İzin listesi + kullanıcı onayı</span></div>
+        <div class="row wrap"><select id="safeCommand" class="select"><option value="git-status">git status (salt okunur)</option></select><button id="runSafeCommand" class="btn btn-primary" disabled>Onayla ve çalıştır</button></div>
+        <pre id="commandOutput" class="command-output">Komut çıktısı burada gösterilir.</pre>
+      </div>
+      <div class="card">
+        <div class="row-between"><strong>Ajan görev taslağı</strong><div class="row"><button id="copyAgentPrompt" class="btn btn-sm">İstemi kopyala</button><button id="runAgentTask" class="btn btn-sm btn-primary">Planla ve çalıştır</button><button id="stopAgentTask" class="btn btn-sm btn-danger" disabled>Durdur</button></div></div>
+        <textarea id="agentTask" class="input" rows="3" placeholder="Örn. Giriş ekranındaki doğrulama hatasını bul, nedenini açıkla ve küçük bir düzeltme öner."></textarea>
+        <div class="notice">Ajan önce plan sunar. Dosya değişiklikleri diff üzerinden, terminal komutları ayrı ayrı onaylanır. Araç çağrıları yalnızca seçili proje kökünde çalışır. Model API çağrıları OpenAI-uyumlu kanalları kullanır.</div><pre id="agentRunLog" class="command-output" aria-live="polite">Görev planı ve ajan adımları burada görünür.</pre>
+      </div>
+      <div class="card"><strong>İşlem geçmişi</strong><div id="agentHistory" class="history-list sub">Henüz işlem yok.</div></div>
+    </section>
+
+    <!-- KOTA -->
+    <section id="tab-usage" class="panel hidden">
+      <div class="row-between">
+        <strong>Kullanım &amp; Kota</strong>
+        <div class="row">
+          <button id="clearCoolBtn" class="btn btn-sm">Beklemeleri Temizle</button>
+          <button id="resetUsageBtn" class="btn btn-sm btn-danger">Sıfırla</button>
+        </div>
+      </div>
+      <div class="grid-4">
+        <div class="card"><div class="kpi-lbl">Toplam İstek</div><div id="kpiReq" class="kpi-val">0</div><div id="kpiDayReq" class="sub">Bugün: 0</div></div>
+        <div class="card"><div class="kpi-lbl">Toplam Token</div><div id="kpiTok" class="kpi-val">0</div><div id="kpiTokSplit" class="sub">0↑ · 0↓</div></div>
+        <div class="card"><div class="kpi-lbl">Otomatik Geçiş</div><div id="kpiFail" class="kpi-val" style="color:var(--amber);">0</div><div class="sub">Kurtarma</div></div>
+        <div class="card"><div class="kpi-lbl">Hazır Kanal</div><div id="kpiReady" class="kpi-val" style="color:var(--emerald);">0/0</div><div id="kpiCool" class="sub">0 beklemede</div></div>
+      </div>
+      <div class="card">
+        <strong style="font-size:12.5px;display:block;margin-bottom:8px;">Kanal Limitleri (RPD / RPM)</strong>
+        <div id="usageBars" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+      <div class="card">
+        <strong style="font-size:12.5px;display:block;margin-bottom:8px;">Günlük</strong>
+        <div class="tbl-wrap sb">
+          <table>
+            <thead><tr><th>Saat</th><th>Kanal / Model</th><th>Durum</th><th>Süre</th><th>Detay</th></tr></thead>
+            <tbody id="logsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Bar -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="bnav-btn active" data-tab="chat"><span>💬</span><span>Sohbet</span></button>
+    <button class="bnav-btn adv-module" data-tab="hive"><span>⬡</span><span>Oda</span></button>
+    <button class="bnav-btn adv-module" data-tab="boss"><span>♛</span><span>Patron</span></button>
+    <button class="bnav-btn" data-tab="channels"><span>⌘</span><span>Kanallar</span></button>
+    <button class="bnav-btn adv-module" data-tab="usage"><span>◔</span><span>Kota</span></button>
+    <button class="bnav-btn" data-tab="coding"><span>⌘</span><span>Kod</span></button>
+  </nav>
+
+  <!-- Multi-Model Picker Modal -->
+  <div id="pickerModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="row-between">
+        <div>
+          <strong id="pickerTitle" style="font-size:14px;">Modelleri Seç</strong>
+          <div id="pickerCount" class="sub">Tek API ile birden fazla seçebilirsiniz</div>
+        </div>
+        <button id="closePickerBtn" class="btn btn-sm">✕</button>
+      </div>
+      <input id="pickerSearch" class="input" placeholder="Model ara (pro, flash, free, gemma, dolphin, claude)..." />
+      <div class="row" style="gap:5px;">
+        <button class="btn btn-sm pfilter" data-f="all">Tümü</button>
+        <button class="btn btn-sm pfilter" data-f="free">Ücretsiz</button>
+        <button class="btn btn-sm pfilter" data-f="paid">Ücretli / Pro</button>
+      </div>
+      <div id="pickerList" class="picker-list sb"></div>
+      <div class="row-between" style="border-top:1px solid var(--border);padding-top:8px;">
+        <span id="pickerSelInfo" style="font-size:12px;color:var(--accent-hover);font-weight:600;">0 seçili</span>
+        <button id="pickerDoneBtn" class="btn btn-primary btn-sm">Tamam</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customize Modal -->
+  <div id="customModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="row-between">
+        <strong id="customTitle" style="font-size:14px;">Kişiselleştir</strong>
+        <button id="closeCustomBtn" class="btn btn-sm">✕</button>
+      </div>
+      <form id="customForm" style="display:flex;flex-direction:column;gap:9px;">
+        <label class="sub">Takma Ad<input id="cName" class="input" style="margin-top:4px;" required /></label>
+        <div>
+          <div class="row-between sub" style="margin-bottom:4px;"><span>Sistem Talimatı</span><span class="row" style="gap:4px;">
+            <button type="button" class="btn btn-sm ctpl" data-t="Her zaman kısa, net ve samimi Türkçe yanıt ver.">Kısa</button>
+            <button type="button" class="btn btn-sm ctpl" data-t="Kıdemli yazılım geliştirici gibi davran. Önce temiz kodu ver.">Kod</button>
+            <button type="button" class="btn btn-sm ctpl" data-t="Sabırlı bir öğretmen gibi basit örneklerle anlat.">Öğretmen</button>
+          </span></div>
+          <textarea id="cPrompt" class="textarea" rows="3" placeholder="Modelin nasıl davranacağını yazın..."></textarea>
+        </div>
+        <div class="grid-2">
+          <label class="sub">Yaratıcılık: <strong id="cTempVal">0.7</strong><input id="cTemp" type="range" min="0" max="1.5" step="0.1" value="0.7" style="width:100%;margin-top:6px;" /></label>
+          <label class="sub">Maks. Token<input id="cMaxTok" class="input" type="number" min="128" max="32768" step="128" value="2048" style="margin-top:4px;" /></label>
+        </div>
+        <label class="sub">Kişisel Not<input id="cNote" class="input" style="margin-top:4px;" placeholder="Örn: Python ve mobil uygulamalar üzerine çalışıyorum" /></label>
+        <div class="row-between" style="padding-top:4px;">
+          <button type="button" id="cResetBtn" class="btn btn-sm btn-danger">Sıfırla</button>
+          <div class="row"><button type="button" id="cancelCustomBtn" class="btn btn-sm">İptal</button><button type="submit" class="btn btn-primary btn-sm">Kaydet</button></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Channel Modal -->
+  <div id="addModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="row-between">
+        <strong style="font-size:14px;">Yeni Kanal Ekle</strong>
+        <button id="closeAddBtn" class="btn btn-sm">✕</button>
+      </div>
+      <form id="addForm" style="display:flex;flex-direction:column;gap:8px;">
+        <select id="nPreset" class="select">
+          <option value="openrouter">OpenRouter</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="groq">Groq</option>
+          <option value="sambanova">SambaNova</option>
+          <option value="venice">Venice AI (Sansürsüz / Gizlilik)</option>
+          <option value="anthropic">Anthropic (Claude API)</option>
+          <option value="openai">OpenAI (ChatGPT API)</option>
+          <option value="custom">Özel OpenAI-Uyumlu</option>
+        </select>
+        <input id="nName" class="input" required placeholder="Kanal adı" />
+        <input id="nEndpoint" class="input" type="url" required placeholder="HTTPS Endpoint" />
+        <input id="nModel" class="input" required placeholder="Varsayılan Model ID" />
+        <input id="nKey" class="input mono" type="password" placeholder="API Anahtarı (isteğe bağlı)" />
+        <div class="grid-2">
+          <input id="nRpd" class="input" type="number" min="1" value="100" placeholder="RPD" />
+          <input id="nRpm" class="input" type="number" min="1" value="20" placeholder="RPM" />
+        </div>
+        <div class="row" style="justify-content:flex-end;margin-top:4px;">
+          <button type="button" id="cancelAddBtn" class="btn btn-sm">İptal</button>
+          <button type="submit" class="btn btn-primary btn-sm">Ekle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+    <!-- Skill Modal -->
+  <div id="skillModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="row-between">
+        <div>
+          <strong id="skillModalTitle" style="font-size:14px;">Yeni Skill Ekle</strong>
+          <div class="sub">Kendi SKILL.md kurallarınızı kaydedin veya düzenleyin.</div>
+        </div>
+        <button id="closeSkillBtn" class="btn btn-sm">✕</button>
+      </div>
+      <div><label class="sub">Skill Adı</label><input id="skName" class="input" placeholder="Örn: Kod İnceleyici" /></div>
+      <div><label class="sub">Kısa Açıklama</label><input id="skDesc" class="input" placeholder="Örn: Güvenlik ve performans kontrolü yapar" /></div>
+      <div><label class="sub">Talimatlar (Prompt / SKILL.md içeriği)</label><textarea id="skPrompt" class="textarea" rows="5" placeholder="Modelin uyması gereken kurallar..."></textarea></div>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="cancelSkillBtn" class="btn btn-sm">İptal</button>
+        <button id="saveSkillBtn" class="btn btn-sm btn-primary">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:340px;">
+      <strong id="confirmTitle" style="font-size:14px;">Onay</strong>
+      <div id="confirmDesc" class="sub" style="line-height:1.5;"></div>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="confirmCancel" class="btn btn-sm">Vazgeç</button>
+        <button id="confirmOk" class="btn btn-sm btn-danger">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+  <script src="./app.js"></script>
+  <script src="./coding-agent.js"></script>
+</body>
+</html>

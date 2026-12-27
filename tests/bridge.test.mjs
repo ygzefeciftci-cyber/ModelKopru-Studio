@@ -1,0 +1,60 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+
+const project = path.resolve('bridge-server.mjs');
+function freePort() {
+  return new Promise(resolve => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p=s.address().port; s.close(()=>resolve(p)); }); });
+}
+test('local bridge enforces auth, workspace boundary, approval, and undo', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mk-agent-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mk-home-'));
+  fs.writeFileSync(path.join(dir,'hello.txt'), 'before\n');
+  fs.writeFileSync(path.join(dir,'package.json'), JSON.stringify({scripts:{check:'node --check bridge-server.mjs'}}));
+  const port = await freePort();
+  const child = spawn(process.execPath, [project, dir], { env:{...process.env, HOME:home, USERPROFILE:home, PORT:String(port)}, stdio:['ignore','pipe','pipe'] });
+  let output='';
+  child.stdout.on('data', d => output += d.toString());
+  t.after(() => { child.kill('SIGTERM'); fs.rmSync(dir,{recursive:true,force:true}); fs.rmSync(home,{recursive:true,force:true}); });
+  for (let i=0;i<60 && !output.includes('Gizli anahtar dosyası');i++) await new Promise(r=>setTimeout(r,100));
+  assert.match(output,/Gizli anahtar dosyası/);
+  const token=fs.readFileSync(path.join(home,'.modelkopru-bridge-token'),'utf8').trim();
+  const base=`http://127.0.0.1:${port}`;
+  let health; for(let i=0;i<30;i++){ try { health=await fetch(base+'/api/health'); if(health.ok) break; } catch {} await new Promise(r=>setTimeout(r,100)); }
+  assert.ok(health?.ok, `bridge failed to start on ${port}: ${output}`);
+  const call=(route,opts={})=>fetch(base+route,{...opts,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',...(opts.headers||{})}});
+  assert.equal(health.status,200);
+  assert.equal((await call('/api/tree')).status,200);
+  const made = await call('/api/mkdir',{method:'POST',body:JSON.stringify({path:'new-folder',confirm:true})});
+  const madeData = await made.json();
+  assert.equal(made.status,200);
+  assert.equal(fs.statSync(path.join(dir,'new-folder')).isDirectory(),true);
+  const undoFolder = await call('/api/undo',{method:'POST',body:JSON.stringify({backup:madeData.backup})});
+  assert.equal(undoFolder.status,200);
+  assert.equal(fs.existsSync(path.join(dir,'new-folder')),false);
+  assert.equal((await call('/api/tree',{headers:{Authorization:'Bearer wrong'}})).status,401);
+  assert.equal((await call('/api/read?path='+encodeURIComponent('../outside'))).status,400);
+  let staged=await call('/api/stage',{method:'POST',body:JSON.stringify({operation:'write',path:'hello.txt',content:'after\n'})});
+  staged=await staged.json();
+  assert.match(staged.diff,/\+after/);
+  const denied=await call('/api/stage/'+staged.id,{method:'POST',body:JSON.stringify({decision:'accept',confirm:false})});
+  assert.equal(denied.status,400);
+  assert.equal(fs.readFileSync(path.join(dir,'hello.txt'),'utf8'),'before\n');
+  const accepted=await call('/api/stage/'+staged.id,{method:'POST',body:JSON.stringify({decision:'accept',confirm:true})});
+  const applied=await accepted.json();
+  assert.equal(applied.ok,true);
+  assert.equal(fs.readFileSync(path.join(dir,'hello.txt'),'utf8'),'after\n');
+  const undo=await call('/api/undo',{method:'POST',body:JSON.stringify({backup:applied.backup})});
+  assert.equal(undo.status,200);
+  assert.equal(fs.readFileSync(path.join(dir,'hello.txt'),'utf8'),'before\n');
+  const badCommand=await call('/api/run',{method:'POST',body:JSON.stringify({command:'rm -rf /',confirm:true})});
+  assert.equal(badCommand.status,400);
+  const unapprovedMkdir=await call('/api/mkdir',{method:'POST',body:JSON.stringify({path:'nope',confirm:false})});
+  assert.equal(unapprovedMkdir.status,400);
+  const traversalMkdir=await call('/api/mkdir',{method:'POST',body:JSON.stringify({path:'../escape',confirm:true})});
+  assert.equal(traversalMkdir.status,400);
+});
