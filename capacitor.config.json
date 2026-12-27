@@ -1,0 +1,6 @@
+{
+  "appId": "com.modelkopru.studio",
+  "appName": "ModelKöprü Studio",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
