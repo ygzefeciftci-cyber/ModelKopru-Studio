@@ -1,0 +1,19 @@
+{
+  "name": "modelkopru-app",
+  "version": "1.3.0",
+  "private": true,
+  "description": "ModelKöprü — Çoklu AI yönlendirici ve onay kontrollü araç kullanan kodlama ajanı",
+  "scripts": {
+    "serve": "npx serve www",
+    "android:add": "npx cap add android",
+    "android:sync": "npx cap sync android",
+    "android:open": "npx cap open android",
+    "check": "node --check www/app.js && node --check www/coding-agent.js && node --check bridge-server.mjs && node --check tests/bridge.test.mjs && node --check tests/agent-runtime.test.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/android": "^6.0.0"
+  }
+}
